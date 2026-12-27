@@ -74,7 +74,7 @@ def count_items(url: str, cookies_browser: str | None = None) -> tuple[int, list
     r = subprocess.run(_base_cmd(cookies_browser) + ['-g', url], capture_output=True, text=True)
     payload, _ = _split(r.stdout.splitlines())
     _, problems = _split(r.stderr.splitlines())
-    urls = [p for p in payload if not p.startswith('#')]
+    urls = [p for p in payload if not p.startswith(('#', '|'))]   # '|' = fallback URL
     return len(urls), problems
 
 

@@ -1,0 +1,88 @@
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from yt_essential import gallery
+from yt_essential.engine import Plan, output_template
+
+INSTALLER = Path(__file__).resolve().parent.parent / 'install.sh'
+
+
+class FileNames(unittest.TestCase):
+    def test_id_and_quality_keep_downloads_apart(self):
+        best = output_template(Plan(outdir=Path('.')))
+        low = output_template(Plan(outdir=Path('.'), height=720))
+        self.assertIn('%(id)', best)
+        self.assertNotEqual(best, low)
+
+    def test_audio_quality(self):
+        a = output_template(Plan(outdir=Path('.'), kind='audio', audio_quality='192'))
+        b = output_template(Plan(outdir=Path('.'), kind='audio', audio_quality='320'))
+        self.assertNotEqual(a, b)
+
+    def test_fragments_within_one_second(self):
+        a = output_template(Plan(outdir=Path('.'), fragment=(10.2, 20)))
+        b = output_template(Plan(outdir=Path('.'), fragment=(10.8, 20)))
+        self.assertNotEqual(a, b)
+
+
+class GalleryCount(unittest.TestCase):
+    def test_fallback_urls_are_not_counted(self):
+        out = 'https://a/1.jpg\n| https://a/1-small.jpg\nhttps://a/2.jpg\n'
+        done = subprocess.CompletedProcess([], 0, stdout=out, stderr='')
+        with mock.patch.object(gallery.subprocess, 'run', return_value=done):
+            self.assertEqual(gallery.count_items('https://a')[0], 2)
+
+
+@unittest.skipUnless(os.name == 'posix', 'bash installer')
+class Installer(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+
+    def run_installer(self, *args, **extra):
+        env = {**os.environ, 'HOME': str(self.home), **extra}
+        return subprocess.run(['bash', str(INSTALLER), *args], env=env, capture_output=True, text=True)
+
+    def test_uninstall_keeps_foreign_files(self):
+        keep = self.home / 'Documents' / 'important'
+        keep.parent.mkdir()
+        keep.write_text('x')
+        (keep.parent / 'venv').mkdir()          # not a virtual environment
+        r = self.run_installer('--uninstall', '--yes', YTES_HOME=str(keep.parent))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(keep.exists())
+        self.assertTrue((keep.parent / 'venv').exists())
+
+    def fake_brew(self):
+        bin_dir = self.home / 'fake'
+        bin_dir.mkdir()
+        brew = bin_dir / 'brew'
+        brew.write_text('#!/bin/sh\necho "$@" >> "$HOME/brew.log"\n')
+        brew.chmod(0o755)
+        return f'{bin_dir}{os.pathsep}{os.environ["PATH"]}'
+
+    def test_uninstall_removes_only_recorded_packages_and_keeps_downloads(self):
+        video = self.home / 'Downloads' / 'yt-essential' / 'clip.mp4'
+        video.parent.mkdir(parents=True)
+        video.write_text('x')
+        (self.home / '.yt-essential').mkdir()
+        (self.home / '.yt-essential' / 'brew-packages').write_text('ffmpeg\n')
+        rc = self.home / '.zshrc'
+        rc.write_text('alias a=b\nexport PATH="/x:$PATH"  # yt-dlp essential\n')
+        r = self.run_installer('--uninstall', '--yes', PATH=self.fake_brew())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        log = (self.home / 'brew.log').read_text()
+        self.assertIn('uninstall --formula ffmpeg', log)
+        self.assertNotIn('uninstall --formula deno', log)
+        self.assertEqual(rc.read_text(), 'alias a=b\n')
+        self.assertTrue(video.exists())
+        self.assertFalse((self.home / '.yt-essential').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -98,14 +98,25 @@ def format_selector(height: int | None) -> str:
     return 'bv*+ba/b'
 
 
+def _seconds(value: float) -> str:
+    return f'{value:.2f}'.rstrip('0').rstrip('.')
+
+
 def output_template(plan: Plan) -> str:
+    # The id tells apart videos with the same title; the quality tag lets the same video be
+    # saved again in another quality instead of being skipped as "already downloaded".
+    tag = ''
+    if plan.kind == 'video' and plan.height:
+        tag = f' {plan.height}p'
+    elif plan.kind == 'audio' and plan.audio_quality and plan.audio_fmt not in ('flac', 'wav'):
+        tag = f' {plan.audio_quality}k'
     if plan.is_playlist:
-        return '%(playlist_title|Playlist).120B/%(playlist_index)03d - %(title).150B.%(ext)s'
-    suffix = ''
+        return ('%(playlist_title|Playlist).120B/%(playlist_index)03d - '
+                f'%(title).120B [%(id).40B]{tag}.%(ext)s')
     if plan.fragment:
         s, e = plan.fragment
-        suffix = f' [{int(s)}-{int(e)}s]' if e is not None else f' [from {int(s)}s]'
-    return f'%(title).150B{suffix}.%(ext)s'
+        tag += f' [{_seconds(s)}-{_seconds(e)}s]' if e is not None else f' [from {_seconds(s)}s]'
+    return f'%(title).120B [%(id).40B]{tag}.%(ext)s'
 
 
 def build_download_opts(plan: Plan) -> dict:
@@ -134,7 +145,7 @@ def build_download_opts(plan: Plan) -> dict:
     else:
         opts['format'] = format_selector(plan.height)
         sorts = {
-            'mp4': ['res', 'vcodec:h264', 'acodec:m4a'],     # plays everywhere (QuickTime)
+            'mp4': ['res', 'vcodec:h264', 'acodec:m4a'],     # prefer QuickTime-friendly codecs
             'mkv': ['res'],                                  # any codec fits
             'webm': ['res', 'vcodec:vp9', 'acodec:opus'],
         }
@@ -280,8 +291,10 @@ class Session:
         }
         if self.cookies_browser:
             opts['cookiesfrombrowser'] = (self.cookies_browser,)
-        if not shutil.which('deno') and shutil.which('node'):
-            opts['js_runtimes'] = {'node': {}}
+        if not shutil.which('deno'):     # yt-dlp enables only deno by default
+            found = {name: {} for name in ('node', 'bun') if shutil.which(name)}
+            if found:
+                opts['js_runtimes'] = found
         return opts
 
     def probe(self, url: str, noplaylist: bool = False) -> dict:

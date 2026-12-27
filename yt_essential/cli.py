@@ -15,7 +15,7 @@ from .formats import has_video, video_qualities
 from .parsing import ItemsError, RangeError, format_duration, parse_items, parse_range
 
 PLAYLIST_HEIGHTS = [None, 1080, 720, 480]   # None = best
-CONTAINERS = [('mp4', 'MP4 — plays everywhere'), ('mkv', 'MKV — keeps any codec'), ('webm', 'WebM — open web format')]
+CONTAINERS = [('mp4', 'MP4 — widest compatibility'), ('mkv', 'MKV — keeps any codec'), ('webm', 'WebM — open web format')]
 AUDIO_FORMATS = [('mp3', 'MP3 — works everywhere'), ('m4a', 'M4A / AAC — best for Apple devices'),
                  ('opus', 'Opus — small and modern'), ('flac', 'FLAC — lossless'), ('wav', 'WAV — uncompressed')]
 AUDIO_QUALITIES = [(None, 'Best available'), ('320', '320 kbps'), ('192', '192 kbps'), ('128', '128 kbps')]
@@ -103,8 +103,8 @@ def choose_fragment(info: dict):
     if info.get('is_live'):
         ui.note('Live stream — it will be downloaded from the start')
         return None
-    if ui.choose('Whole video or a fragment?', ['Whole video', 'Fragment only'], 1) == 0:
-        ui.step('Range', 'whole video')
+    if ui.choose('Everything or a fragment?', ['Whole recording', 'Fragment only'], 1) == 0:
+        ui.step('Range', 'whole recording')
         return None
     ui.say('  ' + ui.grey('Time range, for example  0:30-1:45'))
     while True:
@@ -145,6 +145,12 @@ def choose_media(info: dict | None, plan: Plan, qualities=None, audio_only: bool
             ui.step('Quality', options[idx])
         else:
             ui.step('Quality', 'best available')
+        if plan.container == 'mp4':
+            # above 1080p sites (YouTube in particular) usually offer only VP9 / AV1
+            height = plan.height or (qualities[0].height if qualities else None)
+            if (height and height > 1080) or (info is None and plan.height is None):
+                ui.note('Above 1080p the video may be VP9/AV1, which QuickTime cannot always play — '
+                        'choose up to 1080p for the best compatibility')
     else:
         idx = ui.choose('Format', [label for _, label in AUDIO_FORMATS], 1)
         plan.audio_fmt = AUDIO_FORMATS[idx][0]
@@ -160,7 +166,7 @@ def choose_media(info: dict | None, plan: Plan, qualities=None, audio_only: bool
 def choose_single(info: dict, plan: Plan) -> None:
     qualities = video_qualities(info)
     choose_media(info, plan, qualities, audio_only=not has_video(info))
-    plan.fragment = choose_fragment(info) if plan.kind == 'video' else None
+    plan.fragment = choose_fragment(info)
     if plan.fragment and plan.est_size and info.get('duration'):
         start, end = plan.fragment
         span = (end if end is not None else info['duration']) - start

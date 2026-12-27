@@ -58,8 +58,15 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(len(list((out / 'video').glob('*.mp4'))), 1)
         self.assertFalse((out / 'audio').exists())
 
+    def test_audio_fragment(self):
+        code, out = self.run_flow(['2', '1', '1', '2', '0-1'], 'af')  # audio, mp3, best, fragment
+        self.assertEqual(code, 0, out)
+        files = list((self.tmp / 'af').rglob('*.mp3'))
+        self.assertEqual(len(files), 1, out)
+        self.assertIn('[0-1s]', files[0].name)
+
     def test_audio_mp3(self):
-        code, out = self.run_flow(['2', '1', '1'], 'a')  # audio, mp3, best  (no fragment question for audio)
+        code, out = self.run_flow(['2', '1', '1', '1'], 'a')  # audio, mp3, best, whole recording
         self.assertEqual(code, 0)
         self.assertEqual(len(list((out / 'audio').glob('*.mp3'))), 1)
 

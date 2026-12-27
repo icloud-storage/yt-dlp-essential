@@ -41,16 +41,20 @@ function Remove-UserPathEntry([string]$Entry) {
 }
 
 function Test-PythonCandidate([string]$Candidate) {
+    # Windows PowerShell 5.1 turns redirected native stderr into a terminating error under 'Stop'
+    # (the Microsoft Store 'python.exe' placeholder writes there).
+    $ErrorActionPreference = 'Continue'
     if (-not $Candidate -or -not (Test-Path -LiteralPath $Candidate -PathType Leaf)) { return $false }
     $probe = & $Candidate -c "import struct,sys; print('%d|%d|%s' % (sys.version_info.major,sys.version_info.minor,struct.calcsize('P')*8))" 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $probe) { return $false }
     $parts = $probe.Trim() -split '\|'
     if ($parts.Count -ne 3) { return $false }
     $version = ([int]$parts[0] * 100) + [int]$parts[1]
-    return ($version -ge 310 -and [int]$parts[2] -eq 64)
+    return ($version -ge 311 -and [int]$parts[2] -eq 64)
 }
 
 function Find-Python {
+    $ErrorActionPreference = 'Continue'
     $candidates = New-Object System.Collections.Generic.List[string]
 
     # The Python Launcher gives concrete interpreter paths even when PATH is stale.
@@ -223,7 +227,7 @@ try {
         $python = Find-Python
     }
     if (-not $python) {
-        Write-Fail 'Не найден 64-разрядный Python 3.10+. Установите Python x64 с https://www.python.org/downloads/windows/ и повторите запуск.'
+        Write-Fail 'Не найден 64-разрядный Python 3.11+. Установите Python x64 с https://www.python.org/downloads/windows/ и повторите запуск.'
     }
     $pythonVersion = & $python --version
     Write-Ok "$pythonVersion ($python)"
@@ -247,7 +251,7 @@ try {
     $denoVersion = $null
     $denoSupported = $false
     if ($deno) {
-        $denoVersion = (& $deno.Source --version 2>$null | Select-Object -First 1)
+        $denoVersion = (& { $ErrorActionPreference = 'Continue'; & $deno.Source --version 2>$null } | Select-Object -First 1)
         if ($denoVersion -match '(?i)deno\s+(\d+)\.(\d+)\.(\d+)') {
             $parsedDeno = [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3])
             $denoSupported = ($parsedDeno -ge [version]'2.3.0')
@@ -258,7 +262,7 @@ try {
         Refresh-ProcessPath
         $deno = Get-Command 'deno.exe' -ErrorAction SilentlyContinue
         if ($deno) {
-            $denoVersion = (& $deno.Source --version 2>$null | Select-Object -First 1)
+            $denoVersion = (& { $ErrorActionPreference = 'Continue'; & $deno.Source --version 2>$null } | Select-Object -First 1)
             if ($denoVersion -match '(?i)deno\s+(\d+)\.(\d+)\.(\d+)') {
                 $parsedDeno = [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3])
                 $denoSupported = ($parsedDeno -ge [version]'2.3.0')
@@ -275,7 +279,7 @@ try {
     Write-Section 'Подготовка каталога установки'
     Ensure-Directory $InstallRoot
     Ensure-Directory $LogRoot
-    if (-not (Test-Path -LiteralPath (Join-Path $VenvPath 'Scripts\python.exe'))) {
+    if (-not (Test-PythonCandidate (Join-Path $VenvPath 'Scripts\python.exe'))) {
         if (Test-Path -LiteralPath $VenvPath) { Remove-Item -LiteralPath $VenvPath -Recurse -Force }
         & $python -m venv $VenvPath
         if ($LASTEXITCODE -ne 0) { Write-Fail 'Не удалось создать Python virtual environment.' }

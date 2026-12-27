@@ -1,5 +1,7 @@
 # yt-dlp Essential
 
+**English** | [Русский](README_RU.md)
+
 **Download video and audio from almost any website with a few simple questions — no flags, no formats to memorise.**
 
 A friendly terminal front-end for [yt-dlp](https://github.com/yt-dlp/yt-dlp) (and, as an extra, [gallery-dl](https://github.com/mikf/gallery-dl)), built for macOS and Windows.
@@ -14,7 +16,7 @@ Open **Terminal** and paste:
 curl -fsSL https://raw.githubusercontent.com/icloud-storage/yt-dlp-essential/main/install.sh | bash
 ```
 
-The installer installs missing dependencies through Homebrew (FFmpeg, a JavaScript runtime for YouTube, and Python if needed) and puts `essn` on your PATH. Program files and the virtual environment live in `~/.yt-essential`; no `sudo` is required.
+The installer installs missing dependencies through Homebrew (FFmpeg, Deno for YouTube, and Python 3.11+ if needed) and puts `essn` and `essndelete` on your PATH. If Homebrew itself is missing, the installer runs the official Homebrew installer, which asks for your Mac password (an administrator account is required). Program files and the virtual environment live in `~/.yt-essential`; no `sudo` is required.
 
 For a local checkout:
 
@@ -25,6 +27,14 @@ cd yt-dlp-essential && YTES_SOURCE="$PWD" bash install.sh
 ### Windows 10/11 (x64)
 
 Supported baseline: **Windows 10 version 1709 (build 16299) or later, or Windows 11; 64-bit; Windows PowerShell 5.1 or PowerShell 7+.**
+
+Open **PowerShell** and paste:
+
+```powershell
+irm https://raw.githubusercontent.com/icloud-storage/yt-dlp-essential/main/install.ps1 | iex
+```
+
+Or install manually:
 
 1. Download the repository using **Code → Download ZIP**, or clone it:
 
@@ -48,7 +58,7 @@ Supported baseline: **Windows 10 version 1709 (build 16299) or later, or Windows
    essn
    ```
 
-The installer checks for 64-bit Python 3.10+, FFmpeg/ffprobe, and Deno 2.3+. If WinGet is available, it attempts to install missing Python, FFmpeg, and Deno packages. WinGet is optional: if it is unavailable or a package installation fails, install the missing component manually and rerun the installer. Do not start PowerShell as Administrator pre-emptively; WinGet may request elevation when a particular package requires it.
+The installer checks for 64-bit Python 3.11+, FFmpeg/ffprobe, and Deno 2.3+. If WinGet is available, it attempts to install missing Python, FFmpeg, and Deno packages. WinGet is optional: if it is unavailable or a package installation fails, install the missing component manually and rerun the installer. Do not start PowerShell as Administrator pre-emptively; WinGet may request elevation when a particular package requires it.
 
 To skip automatic installation of system dependencies:
 
@@ -76,11 +86,13 @@ essn <link>           # analyzes the link and starts straight away
 What the download flow does, step by step (every finished step gets a ✓):
 
 1. **Detects the platform** automatically (YouTube, Vimeo, X, TikTok, SoundCloud, VK, and other sites supported by yt-dlp).
-2. **Single video** — choose Video + Audio or Only Audio, then a format (MP4, MKV, WebM, or MP3, M4A, Opus, FLAC, WAV for audio), quality, and optionally a time range such as `0:30-1:45` (`0-90` means seconds; `1:00-` means to the end).
+2. **Single video** — choose Video + Audio or Only Audio, then a format (MP4, MKV, WebM, or MP3, M4A, Opus, FLAC, WAV for audio), quality, and (for both video and audio) optionally a time range such as `0:30-1:45` (`0-90` means seconds; `1:00-` means to the end).
 3. **Playlist or channel** — download everything or select entries by numbers and ranges such as `1,3,5-8`. Channels with sections (Videos / Shorts / Live) let you choose a section.
 4. **Login required?** If a site requires sign-in, an age check, or a bot check, the app offers to extract cookies from a supported browser and retry.
 5. **Choose a destination** — use the saved folder or choose a new one. A new folder becomes the saved one; the folder prompt can be disabled from the menu.
-6. **Organized output** — audio and video downloads are stored in separate subfolders. Playlists get their own subfolder with numbered files.
+6. **Organized output** — audio and video downloads are stored in separate subfolders. Playlists get their own subfolder with numbered files. File names include the video ID and the chosen quality, so different videos or qualities do not overwrite or hide each other.
+
+Above 1080p an MP4 may contain VP9 or AV1 video, which QuickTime cannot always play. Choose up to 1080p for the best compatibility.
 
 **Images, posts and stories (extra).** Instagram, Pinterest, and supported direct image links are handled through gallery-dl. Instagram commonly requires a valid logged-in session. Cookie extraction depends on the browser, profile, OS encryption and the site's current authentication requirements; selecting a browser does not itself mean that a valid session was extracted.
 
@@ -92,7 +104,7 @@ What the download flow does, step by step (every finished step gets a ✓):
 | Folder | Choose the destination folder |
 | Ask folder | Choose the saved folder or a new one before each download |
 | Cookies | Remember which browser to extract cookies from |
-| Update | Update yt-dlp and gallery-dl (websites change often; update when something stops working) |
+| Update | Update essential, yt-dlp and gallery-dl (websites change often; update when something stops working) |
 
 ## Configuration and file locations
 
@@ -105,7 +117,7 @@ On Windows, logs are stored in `%APPDATA%\yt-essential\logs`. The compatibility 
 
 ## Dependencies
 
-- **Python 3.10+ (64-bit on Windows)** — application runtime.
+- **Python 3.11+ (64-bit on Windows)** — application runtime.
 - **FFmpeg and ffprobe** — required for merging separate audio/video streams, audio extraction/conversion, and some fragment operations. Simple downloads of already-muxed streams may work without FFmpeg.
 - **Deno 2.3+ (recommended for current YouTube JavaScript challenges)** — yt-dlp also needs its EJS companion package, installed through the declared yt-dlp dependency.
 - **WinGet (Windows only, optional)** — used by the Windows installer to install missing system dependencies. Without WinGet, install them manually.
@@ -121,20 +133,25 @@ The Windows adapter offers installed browsers such as Edge, Chrome, Firefox, Bra
 Updates are announced in the menu. Press `U` to update the app, yt-dlp and gallery-dl. To uninstall:
 
 ```bash
-bash install.sh --uninstall
+essndelete
 ```
+
+It removes the program, its settings and caches, and asks before touching Homebrew packages it has no record of installing. Downloaded files, Homebrew and Xcode tools are kept.
+
+To also get changes made to the installer itself, run the installation command again.
 
 ### Windows
 
-From the repository folder:
+Press `U` in the menu to update. The maintenance scripts are installed with the program, so no repository folder is needed:
 
 ```powershell
-.\windows\update.ps1
-.\windows\doctor.ps1
-.\windows\uninstall.ps1
+# check the installation
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\yt-essential\windows\doctor.ps1"
+# uninstall
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\yt-essential\windows\uninstall.ps1"
 ```
 
-The Windows uninstaller removes the installed program, virtual environment and PATH entry. It keeps the user's configuration and downloaded files.
+To reinstall or update the installer's own parts, run the installation command again. The Windows uninstaller removes the installed program, virtual environment and PATH entry. It keeps Python, FFmpeg, Deno, your configuration and downloaded files.
 
 ## Windows troubleshooting
 

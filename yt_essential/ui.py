@@ -27,7 +27,7 @@ _FONT = {
     'L': ['█    ', '█    ', '█    ', '█    ', '█████'],
 }
 LOGO = [' '.join(_FONT[c][r] for c in 'ESSENTIAL') for r in range(5)]
-LOGO_SHADES = (159, 117, 75, 39, 33)      # light → deep blue, top to bottom
+LOGO_COLOR = 75
 
 
 class Abort(Exception):
@@ -74,7 +74,7 @@ def hints(*pairs: tuple[str, str]) -> str:
 def logo_lines() -> list[str]:
     if cols() < 62:
         return [bold(blue('ESSENTIAL'))]
-    return [_c(f'38;5;{shade}', row) for row, shade in zip(LOGO, LOGO_SHADES)]
+    return [_c(f'38;5;{LOGO_COLOR}', row) for row in LOGO]
 
 
 def cols() -> int:
