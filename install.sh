@@ -229,18 +229,18 @@ rm -f "$BIN_DIR/yt-es" "$BIN_DIR/ytes"    # commands from earlier versions
 ok "Installed"
 
 # ── PATH ──────────────────────────────────────────────────────
-case ":$PATH:" in
-  *":$BIN_DIR:"*) ;;
-  *)
-    line="export PATH=\"$BIN_DIR:\$PATH\"  # yt-dlp essential"
-    for rc in "$HOME/.zshrc" "$HOME/.bash_profile"; do
-      # always create .zshrc (macOS default shell); touch .bash_profile only if it exists
-      if [ "$rc" = "$HOME/.zshrc" ] || [ -f "$rc" ]; then
-        grep -qF "# yt-dlp essential" "$rc" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc"
-      fi
-    done
-    ok "Added $BIN_DIR to PATH (open a new Terminal window)" ;;
-esac
+# Look at the startup files, not at $PATH: this window may still have the folder in $PATH
+# (for example right after essndelete) while new windows will not.
+line="export PATH=\"$BIN_DIR:\$PATH\"  # yt-dlp essential"
+for rc in "$HOME/.zshrc" "$HOME/.bash_profile"; do
+  # always create .zshrc (macOS default shell); touch .bash_profile only if it exists
+  if [ "$rc" = "$HOME/.zshrc" ] || [ -f "$rc" ]; then
+    if ! grep -qxF "$line" "$rc" 2>/dev/null; then
+      printf '\n%s\n' "$line" >> "$rc"
+      ok "Added $BIN_DIR to PATH in $rc (open a new Terminal window)"
+    fi
+  fi
+done
 
 echo
 echo "Done! Open a new Terminal window and run:"
