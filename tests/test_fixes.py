@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_essential import gallery
+from yt_essential import gallery, ui
 from yt_essential.engine import Plan, output_template
 
 INSTALLER = Path(__file__).resolve().parent.parent / 'install.sh'
@@ -37,6 +37,17 @@ class GalleryCount(unittest.TestCase):
             self.assertEqual(gallery.count_items('https://a')[0], 2)
 
 
+class RussianLayout(unittest.TestCase):
+    def test_hot_keys(self):
+        self.assertEqual([ui.latin_key(k) for k in 'йгмщолнт'], list('quvojkyn'))
+        self.assertEqual(ui.latin_key('Й'), 'Q')
+
+    def test_other_keys(self):
+        self.assertEqual(ui.latin_key('²'), 'other')       # isdigit() but not a number
+        self.assertEqual(ui.latin_key('up'), 'up')
+        self.assertIsNone(ui.latin_key(None))
+
+
 @unittest.skipUnless(os.name == 'posix', 'bash installer')
 class Installer(unittest.TestCase):
     def setUp(self):
@@ -57,6 +68,16 @@ class Installer(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(keep.exists())
         self.assertTrue((keep.parent / 'venv').exists())
+
+    def test_refresh_rewrites_only_service_files(self):
+        root = self.home / '.yt-essential'
+        root.mkdir()
+        (root / 'essndelete.sh').write_text('old')
+        r = self.run_installer('--refresh')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('main "$@"; exit', (root / 'essndelete.sh').read_text())
+        self.assertTrue((self.home / '.local' / 'bin' / 'essndelete').exists())
+        self.assertFalse((root / 'venv').exists())
 
     def fake_brew(self):
         bin_dir = self.home / 'fake'

@@ -17,7 +17,7 @@ BRANCH="${YTES_BRANCH:-main}"
 SOURCE="${YTES_SOURCE:-https://github.com/${REPO}/archive/refs/heads/${BRANCH}.zip}"
 HOME_DIR="${YTES_HOME:-$HOME/.yt-essential}"
 VENV="$HOME_DIR/venv"
-BIN_DIR="${YTES_BIN_DIR:-$HOME/.local/bin}"
+BIN_DIR="${YTES_BIN_DIR:-$(cat "$HOME_DIR/bin-dir" 2>/dev/null || echo "$HOME/.local/bin")}"
 
 step() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; }
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$1"; }
@@ -93,7 +93,7 @@ main() {
     fi
   done
   rm -f "$BIN_DIR/essn" "$BIN_DIR/essndelete" "$BIN_DIR/yt-es" "$BIN_DIR/ytes"
-  rm -f "$record" "$HOME_DIR/essndelete.sh"
+  rm -f "$record" "$HOME_DIR/essndelete.sh" "$HOME_DIR/service-version" "$HOME_DIR/bin-dir"
   rmdir "$HOME_DIR" 2>/dev/null || true
   echo "yt-dlp essential was removed."
 }
@@ -102,6 +102,22 @@ main "$@"; exit
 UNINSTALL
   } > "$1"
 }
+
+install_uninstaller() {
+  mkdir -p "$HOME_DIR" "$BIN_DIR"
+  # written aside and renamed, so a running essndelete is never rewritten in place
+  write_uninstaller "$HOME_DIR/essndelete.new"
+  chmod +x "$HOME_DIR/essndelete.new"
+  mv -f "$HOME_DIR/essndelete.new" "$HOME_DIR/essndelete.sh"
+  ln -sf "$HOME_DIR/essndelete.sh" "$BIN_DIR/essndelete"
+  printf '%s\n' "$BIN_DIR" > "$HOME_DIR/bin-dir"
+}
+
+# used by the program after an in-app update
+if [ "${1:-}" = "--refresh" ]; then
+  install_uninstaller
+  exit 0
+fi
 
 if [ "${1:-}" = "--uninstall" ]; then
   tmp="$(mktemp)"
@@ -208,9 +224,7 @@ trap - EXIT
 rm -rf "$OLD"
 
 ln -sf "$VENV/bin/essn" "$BIN_DIR/essn"
-write_uninstaller "$HOME_DIR/essndelete.sh"
-chmod +x "$HOME_DIR/essndelete.sh"
-ln -sf "$HOME_DIR/essndelete.sh" "$BIN_DIR/essndelete"
+install_uninstaller
 rm -f "$BIN_DIR/yt-es" "$BIN_DIR/ytes"    # commands from earlier versions
 ok "Installed"
 

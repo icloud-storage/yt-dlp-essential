@@ -138,7 +138,7 @@ essndelete
 
 It removes the program, its settings and caches, and asks before touching Homebrew packages it has no record of installing. Downloaded files, Homebrew and Xcode tools are kept.
 
-To also get changes made to the installer itself, run the installation command again.
+The update also refreshes `essndelete`. When you start with a link (`essn <link>`), a notice about a new version appears after the download. Menu keys work with both the English and the Russian keyboard layout.
 
 ### Windows
 
@@ -151,7 +151,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\yt-essential\windows
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\yt-essential\windows\uninstall.ps1"
 ```
 
-To reinstall or update the installer's own parts, run the installation command again. The Windows uninstaller removes the installed program, virtual environment and PATH entry. It keeps Python, FFmpeg, Deno, your configuration and downloaded files.
+The Windows uninstaller removes the installed program, virtual environment and PATH entry. It keeps Python, FFmpeg, Deno, your configuration and downloaded files.
 
 ## Windows troubleshooting
 

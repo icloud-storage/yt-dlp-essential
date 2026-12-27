@@ -30,6 +30,16 @@ LOGO = [' '.join(_FONT[c][r] for c in 'ESSENTIAL') for r in range(5)]
 LOGO_COLOR = 75
 
 
+# Hot keys work with the Russian keyboard layout too: the same physical key, another letter.
+_LAYOUT = dict(zip('йгмолщнтЙГМОЛЩНТ', 'quvjkoynQUVJKOYN'))
+
+
+def latin_key(key: str | None) -> str | None:
+    if not key or len(key) != 1:
+        return key                                  # None, '', 'up', 'enter', …
+    return _LAYOUT.get(key, key if key.isascii() else 'other')
+
+
 class Abort(Exception):
     """User pressed Esc / q / Ctrl+C / Ctrl+D."""
 
@@ -172,9 +182,12 @@ def read_key(timeout: float | None = None) -> str | None:
             return 'enter'
         if data == b'\x04':
             raise EOFError
-        if data[0] >= 0x80:                       # swallow the rest of a UTF-8 char
-            os.read(fd, 3) if select.select([fd], [], [], 0.01)[0] else None
-            return 'other'
+        if data[0] >= 0x80:                       # read the rest of a UTF-8 char
+            for _ in range(3 if data[0] >= 0xf0 else 2 if data[0] >= 0xe0 else 1):
+                if not select.select([fd], [], [], 0.01)[0]:
+                    break
+                data += os.read(fd, 1)
+            return data.decode('utf-8', 'ignore') or 'other'
         return data.decode('ascii', 'ignore')
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
@@ -186,7 +199,7 @@ def wait_key(message: str = 'Press any key to continue', extra: str = '') -> str
         return ''
     _w('\n  ' + (extra and extra + '   ') + grey(message) + '\n')
     try:
-        return read_key() or ''
+        return latin_key(read_key()) or ''
     except (EOFError, KeyboardInterrupt):
         raise Abort from None
 
@@ -398,7 +411,7 @@ def choose(title: str, options: list[str], default: int = 1) -> int:
         draw(True)
         while True:
             try:
-                key = read_key()
+                key = latin_key(read_key())
             except (EOFError, KeyboardInterrupt):
                 raise Abort from None
             if key in ('up', 'k'):
@@ -425,9 +438,9 @@ def confirm(prompt: str, default: bool = True) -> bool:
         return choose(prompt, ['Yes', 'No'], 1 if default else 2) == 0
     while True:
         raw = ask(f'{prompt} (y/n)', 'y' if default else 'n').lower()
-        if raw in ('y', 'yes'):
+        if raw in ('y', 'yes', 'н'):
             return True
-        if raw in ('n', 'no'):
+        if raw in ('n', 'no', 'т'):
             return False
         print('  Please answer y or n.')
 
@@ -441,7 +454,7 @@ def menu_loop(draw, n: int, sel: int = 0, keys: str = '', poll=None):
             draw(sel)
             while True:
                 try:
-                    key = read_key(0.2)
+                    key = latin_key(read_key(0.2))
                 except (EOFError, KeyboardInterrupt):
                     return ('quit', None)
                 if key is None:

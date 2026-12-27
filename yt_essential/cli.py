@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, config, gallery, ui
+from . import __version__, config, gallery, service, ui, updates
 from .engine import (
     Plan, Session, clean_error, ffmpeg_available, installed_browsers,
     js_runtime_available, needs_cookies, pretty_platform,
@@ -455,6 +455,13 @@ def run_download(cfg: dict, url: str | None = None) -> int:
     return code
 
 
+def show_update_notice(checker) -> None:
+    checker.join(timeout=2)             # offline: stay quiet rather than make the user wait
+    if checker.done and checker.available:
+        text = '  ·  '.join(f'{updates.DISPLAY.get(p, p)} {a} → {b}' for p, (a, b) in checker.updates.items())
+        ui.say('  ' + ui.yellow('↑ New version available: ') + text + ui.grey('   run essn and press U'))
+
+
 # ── entry point ───────────────────────────────────────────────
 
 def main(argv: list[str] | None = None) -> int:
@@ -469,9 +476,14 @@ def main(argv: list[str] | None = None) -> int:
         ui.say(f'essential {__version__} (yt-dlp {yt_dlp.version.__version__})')
         return 0
 
+    service.refresh()
     cfg = config.load()
     url = argv[0] if argv else None
     code = 0
+    checker = None
+    if url and ui.interactive():        # the menu runs its own check
+        checker = updates.UpdateCheck()
+        checker.start()
     try:
         with ui.fullscreen():
             if url:
@@ -480,9 +492,14 @@ def main(argv: list[str] | None = None) -> int:
                 code = menu.run(cfg)
         if url and ui.interactive():
             ui.dump_session()
+        if checker:
+            show_update_notice(checker)
     except menu.Restart:
         import os
-        os.execv(sys.executable, [sys.executable, '-m', 'yt_essential'])
+        command = [sys.executable, '-m', 'yt_essential']
+        if os.name == 'nt':             # execv does not quote paths with spaces on Windows
+            return subprocess.call(command)
+        os.execv(sys.executable, command)
     except (ui.Abort, KeyboardInterrupt):
         if url and ui.interactive():
             ui.dump_session()

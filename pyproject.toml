@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "yt-dlp-essential"
-version = "1.2.0" # Bump together with yt_essential/__init__.py when cutting the release.
+version = "1.3.0" # Bump together with yt_essential/__init__.py when cutting the release.
 description = "A friendly, guided terminal front-end for yt-dlp (macOS and Windows): essn"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,3 +26,8 @@ essn = "yt_essential.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["yt_essential"]
+
+# the installers travel with the package, so an update can refresh essndelete and the Windows scripts
+[tool.hatch.build.targets.wheel.force-include]
+"install.sh" = "yt_essential/_installer/install.sh"
+"windows" = "yt_essential/_installer/windows"
