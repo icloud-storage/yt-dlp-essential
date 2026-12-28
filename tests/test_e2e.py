@@ -55,8 +55,8 @@ class EndToEnd(unittest.TestCase):
     def test_video_whole(self):
         code, out = self.run_flow(['1', '1', '1'], 'v')     # video, mp4, whole
         self.assertEqual(code, 0)
-        self.assertEqual(len(list((out / 'video').glob('*.mp4'))), 1)
-        self.assertFalse((out / 'audio').exists())
+        self.assertEqual(len(list(out.glob('*.mp4'))), 1)
+        self.assertEqual([p for p in out.iterdir() if p.is_dir()], [])     # no sub-folders
 
     def test_audio_fragment(self):
         code, out = self.run_flow(['2', '1', '1', '2', '0-1'], 'af')  # audio, mp3, best, fragment
@@ -68,12 +68,12 @@ class EndToEnd(unittest.TestCase):
     def test_audio_mp3(self):
         code, out = self.run_flow(['2', '1', '1', '1'], 'a')  # audio, mp3, best, whole recording
         self.assertEqual(code, 0)
-        self.assertEqual(len(list((out / 'audio').glob('*.mp3'))), 1)
+        self.assertEqual(len(list(out.glob('*.mp3'))), 1)
 
     def test_fragment(self):
         code, out = self.run_flow(['1', '1', '2', '0:01-0:03'], 'f')  # video, mp4, fragment
         self.assertEqual(code, 0)
-        f = next((out / 'video').glob('*.mp4'))
+        f = next(out.glob('*.mp4'))
         self.assertIn('[1-3s]', f.name)
         dur = float(subprocess.check_output(
             ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)]))
@@ -90,7 +90,7 @@ class EndToEnd(unittest.TestCase):
                 mock.patch('yt_essential.cli.config.save') as save, \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(cli.run_download(cfg, self.url), 0)
-        self.assertEqual(len(list((custom / 'video').glob('*.mp4'))), 1)
+        self.assertEqual(len(list(custom.glob('*.mp4'))), 1)
         self.assertEqual(cfg['download_dir'], str(custom))        # the menu will now show it
         save.assert_called()
 
@@ -100,14 +100,14 @@ class EndToEnd(unittest.TestCase):
         with mock.patch('builtins.input', side_effect=['1', '1', '1', '1']), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(cli.run_download(cfg, self.url), 0)
-        self.assertEqual(len(list((cur / 'video').glob('*.mp4'))), 1)
+        self.assertEqual(len(list(cur.glob('*.mp4'))), 1)
 
 
 @unittest.skipUnless(shutil.which('ffmpeg') and gallery.available(), 'needs ffmpeg and gallery-dl')
 class GalleryFallback(unittest.TestCase):
     """A direct image link is unsupported by yt-dlp, so the gallery-dl path handles it."""
 
-    def test_image_goes_to_gallery_subfolder(self):
+    def test_image_goes_to_chosen_folder(self):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         web = tmp / 'web'
@@ -127,10 +127,10 @@ class GalleryFallback(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             code = cli.run_download(cfg, url)
         self.assertEqual(code, 0)
-        files = list((tmp / 'out' / 'gallery').rglob('*.jpg'))
+        files = list((tmp / 'out').rglob('*.jpg'))
         self.assertEqual(len(files), 1)
-        self.assertEqual(files[0].parent, tmp / 'out' / 'gallery')     # flat: no site/author folders
-        self.assertFalse((tmp / 'out' / 'video').exists())
+        self.assertEqual(files[0].parent, tmp / 'out')     # flat: no site/author folders
+        self.assertEqual([p for p in (tmp / 'out').glob('*') if p.is_dir()], [])
 
 
 if __name__ == '__main__':

@@ -45,7 +45,7 @@ class WindowsPaths(unittest.TestCase):
         with patch.dict(os.environ, {"USERPROFILE": r"C:\Users\Иван Петров"}, clear=True):
             self.assertEqual(
                 windows_style(default_download_directory()),
-                r"C:\Users\Иван Петров\Downloads\yt-essential",
+                r"C:\Users\Иван Петров\Downloads",
             )
 
     def test_xdg_is_respected_only_when_explicitly_configured(self):

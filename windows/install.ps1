@@ -329,7 +329,7 @@ try {
     Write-Host "Команда: essn" -ForegroundColor Green
     Write-Host "Установлено в: $InstallRoot"
     Write-Host "Конфигурация: $env:APPDATA\yt-essential\config.json"
-    Write-Host "Загрузки по умолчанию: $env:USERPROFILE\Downloads\yt-essential"
+    Write-Host "Загрузки по умолчанию: $env:USERPROFILE\Downloads"
     Write-Host 'Откройте новое окно PowerShell/Windows Terminal, затем выполните: essn'
     Write-Host 'Также можно запустить непосредственно: .\windows\run.ps1'
 }

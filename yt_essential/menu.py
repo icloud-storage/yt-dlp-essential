@@ -61,7 +61,7 @@ def set_folder(cfg: dict) -> None:
     ui.reset()
     ui.refresh('Folder')
     ui.step('Current', str(config.base_download_dir(cfg)))
-    ui.say('  ' + ui.grey('Enter = keep the default ~/Downloads/yt-essential. Audio and video get their own sub-folders.'))
+    ui.say('  ' + ui.grey('Enter = the default Downloads folder. All files are saved straight into the chosen folder.'))
     raw = ui.ask('New folder', str(config.default_download_dir()))
     path = Path(raw).expanduser()
     try:

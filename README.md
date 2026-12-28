@@ -90,7 +90,7 @@ What the download flow does, step by step (every finished step gets a ✓):
 3. **Playlist or channel** — download everything or select entries by numbers and ranges such as `1,3,5-8`. Channels with sections (Videos / Shorts / Live) let you choose a section.
 4. **Login required?** If a site requires sign-in, an age check, or a bot check, the app offers to extract cookies from a supported browser and retry.
 5. **Choose a destination** — use the saved folder or choose a new one. A new folder becomes the saved one; the folder prompt can be disabled from the menu.
-6. **Organized output** — audio and video downloads are stored in separate subfolders. Playlists get their own subfolder with numbered files. File names include the video ID and the chosen quality, so different videos or qualities do not overwrite or hide each other.
+6. **Simple output** — no subfolders are created. All files, including playlists, are saved straight into the chosen folder; playlist files are numbered. File names include the video ID and the chosen quality, so different videos or qualities do not overwrite or hide each other.
 
 Above 1080p an MP4 may contain VP9 or AV1 video, which QuickTime cannot always play. Choose up to 1080p for the best compatibility.
 
@@ -110,8 +110,8 @@ Above 1080p an MP4 may contain VP9 or AV1 video, which QuickTime cannot always p
 
 | Platform | Program files | Configuration | Default downloads |
 |---|---|---|---|
-| macOS | `~/.yt-essential` | `~/.config/yt-essential/config.json` | `~/Downloads/yt-essential` |
-| Windows | `%LOCALAPPDATA%\yt-essential` | `%APPDATA%\yt-essential\config.json` | `%USERPROFILE%\Downloads\yt-essential` |
+| macOS | `~/.yt-essential` | `~/.config/yt-essential/config.json` | `~/Downloads` |
+| Windows | `%LOCALAPPDATA%\yt-essential` | `%APPDATA%\yt-essential\config.json` | `%USERPROFILE%\Downloads` |
 
 On Windows, logs are stored in `%APPDATA%\yt-essential\logs`. The compatibility layer also supports `YTES_CONFIG_DIR` as an explicit configuration-directory override.
 

@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 DEFAULTS = {
-    'download_dir': None,        # None -> ~/Downloads/yt-essential
+    'download_dir': None,        # None -> ~/Downloads
     'ask_dir_each_time': True,
     'cookies_browser': None,     # e.g. 'safari', 'chrome'
 }
@@ -26,7 +26,7 @@ def config_path() -> Path:
 
 
 def default_download_dir() -> Path:
-    return Path.home() / 'Downloads' / 'yt-essential'
+    return Path.home() / 'Downloads'
 
 
 def load() -> dict:

@@ -52,7 +52,7 @@ def default_download_directory() -> Path:
     """Return a stable per-user download location on Windows."""
     user_profile = os.environ.get("USERPROFILE")
     home = Path(user_profile) if user_profile else Path.home()
-    return home / "Downloads" / "yt-essential"
+    return home / "Downloads"
 
 
 def _browser_candidates(env: dict[str, str] | None = None) -> dict[str, tuple[Path, ...]]:

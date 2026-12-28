@@ -76,7 +76,7 @@ def clean_error(exc: BaseException) -> str:
 
 @dataclass
 class Plan:
-    outdir: Path                    # base folder (e.g. ~/Downloads/yt-essential)
+    outdir: Path                    # base folder (e.g. ~/Downloads)
     kind: str = 'video'             # 'video' | 'audio'
     container: str = 'mp4'          # video: mp4 | mkv | webm
     height: int | None = None       # None = best
@@ -89,7 +89,7 @@ class Plan:
 
     @property
     def target_dir(self) -> Path:
-        return self.outdir / self.kind
+        return self.outdir          # flat: no video/audio sub-folders
 
 
 def format_selector(height: int | None) -> str:
@@ -111,7 +111,7 @@ def output_template(plan: Plan) -> str:
     elif plan.kind == 'audio' and plan.audio_quality and plan.audio_fmt not in ('flac', 'wav'):
         tag = f' {plan.audio_quality}k'
     if plan.is_playlist:
-        return ('%(playlist_title|Playlist).120B/%(playlist_index)03d - '
+        return ('%(playlist_index)03d - '
                 f'%(title).120B [%(id).40B]{tag}.%(ext)s')
     if plan.fragment:
         s, e = plan.fragment

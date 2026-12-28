@@ -295,7 +295,7 @@ def _gallery_flow(cfg: dict, session: Session, url: str, result: dict) -> int:
     base = pick_base_dir(cfg)
     if base is None:
         return 1
-    outdir = base / 'gallery'
+    outdir = base
     ui.step('Folder', str(outdir))
     ui.say()
 

@@ -54,7 +54,7 @@ essn <ссылка>    # сразу разобрать ссылку и скач�
 
 Форматы видео: MP4, MKV, WebM. Форматы аудио: MP3, M4A, Opus, FLAC, WAV.
 
-В названии файла есть ID видео и выбранное качество, поэтому разные ролики и разные качества не мешают друг другу. Выше 1080p в MP4 может оказаться VP9 или AV1, который QuickTime открывает не всегда. Для совместимости выбирайте до 1080p.
+Всё сохраняется прямо в папку «Загрузки» или в выбранную вами папку, без подпапок. В названии файла есть ID видео и выбранное качество, поэтому разные ролики и разные качества не мешают друг другу. Выше 1080p в MP4 может оказаться VP9 или AV1, который QuickTime открывает не всегда. Для совместимости выбирайте до 1080p.
 
 Картинки, посты и истории из Instagram и Pinterest скачиваются через gallery-dl. Для Instagram обычно нужно быть авторизованным в браузере.
 
@@ -72,8 +72,8 @@ essn <ссылка>    # сразу разобрать ссылку и скач�
 
 | Система | Программа | Настройки | Загрузки |
 |---|---|---|---|
-| macOS | `~/.yt-essential` | `~/.config/yt-essential/config.json` | `~/Downloads/yt-essential` |
-| Windows | `%LOCALAPPDATA%\yt-essential` | `%APPDATA%\yt-essential\config.json` | `%USERPROFILE%\Downloads\yt-essential` |
+| macOS | `~/.yt-essential` | `~/.config/yt-essential/config.json` | `~/Downloads` |
+| Windows | `%LOCALAPPDATA%\yt-essential` | `%APPDATA%\yt-essential\config.json` | `%USERPROFILE%\Downloads` |
 
 ## Обновление и удаление
 
