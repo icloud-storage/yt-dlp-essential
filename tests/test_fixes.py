@@ -1,12 +1,13 @@
 import os
+import sqlite3
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_essential import gallery, ui
-from yt_essential.engine import Plan, output_template
+from yt_essential import cli, gallery, login, ui
+from yt_essential.engine import Plan, Session, output_template
 
 INSTALLER = Path(__file__).resolve().parent.parent / 'install.sh'
 
@@ -46,6 +47,38 @@ class RussianLayout(unittest.TestCase):
         self.assertEqual(ui.latin_key('²'), 'other')       # isdigit() but not a number
         self.assertEqual(ui.latin_key('up'), 'up')
         self.assertIsNone(ui.latin_key(None))
+
+
+class Login(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = mock.patch.dict(os.environ, {'YTES_CONFIG_DIR': tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def sign_in(self):
+        login.profile_dir().mkdir()
+        db = sqlite3.connect(login.profile_dir() / 'cookies.sqlite')
+        db.execute('CREATE TABLE moz_cookies (name TEXT, host TEXT)')
+        db.execute("INSERT INTO moz_cookies VALUES ('LOGIN_INFO', '.youtube.com')")
+        db.commit()
+        db.close()
+
+    def test_used_only_for_youtube_when_signed_in(self):
+        session = Session()
+        self.assertFalse(cli.use_login(session, 'https://youtu.be/x'))
+        self.sign_in()
+        self.assertFalse(cli.use_login(session, 'https://notyoutube.com/x'))
+        self.assertTrue(cli.use_login(session, 'https://www.youtube.com/watch?v=x'))
+        self.assertFalse(cli.use_login(session, 'https://youtu.be/x'))      # no endless retry
+        opts = session.base_opts(None)
+        self.assertEqual(opts['cookiesfrombrowser'], ('firefox', str(login.profile_dir())))
+
+    def test_logout(self):
+        self.sign_in()
+        self.assertEqual(login.run(['--logout']), 0)
+        self.assertFalse(login.is_logged_in())
 
 
 @unittest.skipUnless(os.name == 'posix', 'bash installer')

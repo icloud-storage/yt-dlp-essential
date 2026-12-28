@@ -290,7 +290,8 @@ class Session:
             'color': {'stdout': 'never', 'stderr': 'never'},
         }
         if self.cookies_browser:
-            opts['cookiesfrombrowser'] = (self.cookies_browser,)
+            # 'firefox' or 'firefox:/path/to/profile'
+            opts['cookiesfrombrowser'] = tuple(self.cookies_browser.split(':', 1))
         if not shutil.which('deno'):     # yt-dlp enables only deno by default
             found = {name: {} for name in ('node', 'bun') if shutil.which(name)}
             if found:

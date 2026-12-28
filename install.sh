@@ -81,6 +81,7 @@ main() {
     if [ -f "$p/pyvenv.cfg" ] || [ -x "$p/bin/essn" ]; then rm -rf "$p"; fi
   done
   rm -rf "$cache/yt-dlp" "$cache/gallery-dl"
+  rm -rf "$config/firefox-login"     # the essnlogin session
   # only our own files: the folder may hold something else
   rm -f "$config/config.json" "$config/update-check.json" "$config"/.cfg-*
   rmdir "$config" 2>/dev/null || true
@@ -92,7 +93,7 @@ main() {
       rm -f "$tmp"
     fi
   done
-  rm -f "$BIN_DIR/essn" "$BIN_DIR/essndelete" "$BIN_DIR/yt-es" "$BIN_DIR/ytes"
+  rm -f "$BIN_DIR/essn" "$BIN_DIR/essndelete" "$BIN_DIR/essnlogin" "$BIN_DIR/yt-es" "$BIN_DIR/ytes"
   rm -f "$record" "$HOME_DIR/essndelete.sh" "$HOME_DIR/service-version" "$HOME_DIR/bin-dir"
   rmdir "$HOME_DIR" 2>/dev/null || true
   echo "yt-dlp essential was removed."
@@ -110,6 +111,7 @@ install_uninstaller() {
   chmod +x "$HOME_DIR/essndelete.new"
   mv -f "$HOME_DIR/essndelete.new" "$HOME_DIR/essndelete.sh"
   ln -sf "$HOME_DIR/essndelete.sh" "$BIN_DIR/essndelete"
+  if [ -x "$HOME_DIR/venv/bin/essnlogin" ]; then ln -sf "$HOME_DIR/venv/bin/essnlogin" "$BIN_DIR/essnlogin"; fi
   printf '%s\n' "$BIN_DIR" > "$HOME_DIR/bin-dir"
 }
 

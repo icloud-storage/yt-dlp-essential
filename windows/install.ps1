@@ -180,6 +180,8 @@ endlocal & exit /b %YTES_EXIT%
 '@
     # ASCII wrapper, paths are resolved relative to %~dp0 and safely quoted.
     [System.IO.File]::WriteAllText((Join-Path $BinDir 'essn.cmd'), $cmd, [System.Text.Encoding]::ASCII)
+    $loginCmd = $cmd.Replace('yt_essential.windows_compat %*', 'yt_essential.windows_compat --login %*')
+    [System.IO.File]::WriteAllText((Join-Path $BinDir 'essnlogin.cmd'), $loginCmd, [System.Text.Encoding]::ASCII)
 
     $installedWindows = Join-Path $InstallRoot 'windows'
     $sameWindowsFolder = [System.String]::Equals(
@@ -204,6 +206,8 @@ try {
     if ($Uninstall) {
         Write-Section 'Удаление yt-dlp-essential'
         Remove-UserPathEntry $BinDir
+        $loginProfile = Join-Path $env:APPDATA 'yt-essential\firefox-login'
+        if (Test-Path -LiteralPath $loginProfile) { Remove-Item -LiteralPath $loginProfile -Recurse -Force }
         if (Test-Path -LiteralPath $InstallRoot) { Remove-Item -LiteralPath $InstallRoot -Recurse -Force }
         Write-Ok 'Файлы приложения и виртуальное окружение удалены.'
         Write-Host 'Пользовательские настройки в %APPDATA%\yt-essential и скачанные файлы в Downloads сохранены.'

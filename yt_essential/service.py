@@ -47,6 +47,10 @@ def _refresh_windows(root: Path) -> bool:
     shutil.copyfile(adapter, PACKAGE / 'windows_compat.py')     # takes effect on the next start
     shutil.copytree(scripts, root / 'windows', dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns('__pycache__'))
+    # essnlogin.cmd = essn.cmd with the hidden --login switch
+    launcher = (root / 'bin' / 'essn.cmd').read_bytes()
+    (root / 'bin' / 'essnlogin.cmd').write_bytes(
+        launcher.replace(b'yt_essential.windows_compat %*', b'yt_essential.windows_compat --login %*'))
     return True
 
 

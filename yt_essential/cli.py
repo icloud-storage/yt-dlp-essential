@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, config, gallery, service, ui, updates
+from . import __version__, config, gallery, login, service, ui, updates
 from .engine import (
     Plan, Session, clean_error, ffmpeg_available, installed_browsers,
     js_runtime_available, needs_cookies, pretty_platform,
@@ -68,6 +68,16 @@ def offer_cookies(session: Session, cfg: dict) -> bool:
     return True
 
 
+def use_login(session: Session, url: str) -> bool:
+    """Switch to the essnlogin account, silently, if it exists and was not tried yet."""
+    source = login.cookie_source()
+    if session.cookies_browser == source or not login.is_youtube(url) or not login.is_logged_in():
+        return False
+    session.cookies_browser = source        # for this run only: not saved to the settings
+    ui.step('Account', 'essnlogin sign-in')
+    return True
+
+
 def probe_with_cookies(session: Session, cfg: dict, url: str, noplaylist: bool = False):
     tried_cookies = session.cookies_browser is not None
     while True:
@@ -84,6 +94,13 @@ def probe_with_cookies(session: Session, cfg: dict, url: str, noplaylist: bool =
                     ui.fail('This site or link is not supported (or has no downloadable media)')
                 return None
             if needs_cookies(msg):
+                if use_login(session, url):
+                    tried_cookies = True
+                    continue
+                if session.cookies_browser == login.cookie_source():
+                    ui.fail(msg)
+                    ui.note('The essnlogin sign-in did not help — run essnlogin again')
+                    return None
                 if tried_cookies:
                     ui.fail(msg)
                     ui.note(f'Still failing with cookies — make sure you are logged in to the site in '
@@ -423,8 +440,8 @@ def _download_flow(cfg: dict, url: str | None, result: dict) -> int:
 
     for turl, plan in plans:
         files, errors = download(turl, plan)
-        if errors and session.cookies_browser is None and any(needs_cookies(e) for e in errors):
-            if offer_cookies(session, cfg):
+        if errors and any(needs_cookies(e) for e in errors):
+            if use_login(session, turl) or (session.cookies_browser is None and offer_cookies(session, cfg)):
                 files2, errors = download(turl, plan)
                 files += files2
         all_files += files
@@ -477,6 +494,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     service.refresh()
+    if argv[:1] == ['--login']:          # the hidden `essnlogin` command
+        return login.run(argv[1:])
     cfg = config.load()
     url = argv[0] if argv else None
     code = 0
