@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, config, gallery, login, service, ui, updates
+from . import __version__, config, convert, gallery, login, service, ui, updates
 from .engine import (
     Plan, Session, clean_error, ffmpeg_available, installed_browsers,
     js_runtime_available, needs_cookies, pretty_platform,
@@ -26,6 +26,7 @@ HELP = f"""essential {__version__} — simple video and audio downloader
 
   essn            open the menu
   essn <link>     analyze a link and download
+  essn <file>     convert a file, or merge a folder of PDFs
   essn --help     this help
   essn --version  version"""
 
@@ -339,7 +340,11 @@ def _download_flow(cfg: dict, url: str | None, result: dict) -> int:
 
     if not url:
         while True:
-            url = normalize_url(ui.ask('Paste a link'))
+            raw = ui.ask('Paste a link (or drop a file to convert)')
+            files = convert.parse_paths(raw)
+            if files:
+                return convert.run(files, result)
+            url = normalize_url(raw)
             if url:
                 break
             if not ui.interactive():
@@ -472,6 +477,30 @@ def run_download(cfg: dict, url: str | None = None) -> int:
     return code
 
 
+def run_convert(paths: list | None = None) -> int:
+    """`essn <file>` or the Convert menu item."""
+    ui.reset()
+    ui.refresh('Convert')
+    while not paths:
+        raw = ui.ask('Drop a file or folder here and press Enter')
+        paths = convert.parse_paths(raw)
+        if not paths:
+            if not ui.interactive():
+                ui.fail('No such file')
+                return 1
+            ui.note('No such file or folder — drag it into this window')
+    result: dict = {}
+    code = convert.run(paths, result)
+    if ui.interactive():
+        if result.get('folder') and sys.platform == 'darwin':
+            key = ui.wait_key('Any other key to continue', extra='O  Open in Finder  |  ')
+            if key.lower() == 'o':
+                subprocess.run(['open', str(result['folder'])], check=False)
+        else:
+            ui.wait_key('Press any key to continue')
+    return code
+
+
 def show_update_notice(checker) -> None:
     checker.join(timeout=2)             # offline: stay quiet rather than make the user wait
     if checker.done and checker.available:
@@ -498,6 +527,9 @@ def main(argv: list[str] | None = None) -> int:
         return login.run(argv[1:])
     cfg = config.load()
     url = argv[0] if argv else None
+    files = [Path(a).expanduser() for a in argv]
+    if not (files and all(f.exists() for f in files)):
+        files = []                      # a link, not files to convert
     code = 0
     checker = None
     if url and ui.interactive():        # the menu runs its own check
@@ -505,7 +537,9 @@ def main(argv: list[str] | None = None) -> int:
         checker.start()
     try:
         with ui.fullscreen():
-            if url:
+            if files:
+                code = run_convert(files)
+            elif url:
                 code = run_download(cfg, url)
             else:
                 code = menu.run(cfg)

@@ -164,6 +164,10 @@ The Windows uninstaller removes the installed program, virtual environment and P
 - **FFmpeg fails only when a proxy is configured:** update the Windows compatibility layer using `windows\update.ps1`; the Windows adapter forwards supported HTTP(S) proxy settings to yt-dlp's FFmpeg input downloader. SOCKS proxy forwarding to FFmpeg is not implemented by this adapter.
 - **Browser cookies fail:** close the browser completely, ensure the profile is logged in to the target site, and inspect the diagnostic output. DPAPI/App-Bound Encryption or site-side authentication checks may still prevent access.
 
+## Converting files
+
+Drag a file into the terminal after `essn ` (or choose **Convert** in the menu) and pick a format. Video converts to MP4, MKV, MOV, WebM or audio only; audio to MP3, M4A, FLAC, WAV, Opus or OGG; images to JPG, PNG, WebP, TIFF, BMP or PDF (HEIC input on macOS only). Drop a folder with PDF files to merge them in name order. Results are saved next to the original, and nothing is overwritten.
+
 ## For developers
 
 ```bash

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, config, ui, updates
-from .cli import run_download
+from .cli import run_convert, run_download
 from .engine import installed_browsers
 
 class Restart(Exception):
@@ -30,6 +30,7 @@ def _items(cfg: dict, checker: updates.UpdateCheck) -> list[tuple[str, str]]:
         ('Ask folder', 'On — choose a folder before each download' if ask else 'Off — always save to the folder above'),
         ('Cookies', browser.capitalize() if browser else 'Not set — asked only when needed'),
         ('Update', update_desc),
+        ('Convert', 'Drop a file: video, audio, image or a folder of PDFs'),
     ]
 
 
@@ -144,7 +145,7 @@ def _plain_menu(cfg: dict, checker: updates.UpdateCheck) -> int:
         raw = ui.ask('No.', '0')
         if raw == '0':
             return 0
-        if raw.isdigit() and 1 <= int(raw) <= 5:
+        if raw.isdigit() and 1 <= int(raw) <= 6:
             if _act(int(raw) - 1, cfg, checker):
                 continue
         else:
@@ -165,6 +166,8 @@ def _act(idx: int, cfg: dict, checker: updates.UpdateCheck) -> bool:
             set_cookie_browser(cfg)
         elif idx == 4:
             do_update(checker)
+        elif idx == 5:
+            run_convert()
     except ui.Abort:
         pass          # Esc inside a sub-screen = back to the menu
     return True
@@ -177,7 +180,7 @@ def run(cfg: dict) -> int:
         return _plain_menu(cfg, checker)
     sel = 0
     while True:
-        kind, val = ui.menu_loop(lambda s: _draw(s, cfg, checker), 5, sel, keys='uv', poll=checker.changed)
+        kind, val = ui.menu_loop(lambda s: _draw(s, cfg, checker), 6, sel, keys='uv', poll=checker.changed)
         if kind == 'quit':
             return 0
         if kind == 'enter':
