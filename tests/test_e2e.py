@@ -65,6 +65,28 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(len(files), 1, out)
         self.assertIn('[0-1s]', files[0].name)
 
+    def test_cover_is_embedded(self):
+        web = self.tmp / 'web'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=red:size=64x64', '-frames:v', '1',
+                        '-y', str(web / 'cover.jpg')], check=True)
+        (web / 'page.html').write_text('<html><title>Cover</title><video poster="cover.jpg">'
+                                       '<source src="clip.mp4" type="video/mp4"></video></html>')
+        url = self.url.rsplit('/', 1)[0] + '/page.html'
+        for name, plan in [('mp4', {}), ('mkv', {'container': 'mkv'})] + [
+                (f, {'kind': 'audio', 'audio_fmt': f}) for f in ('mp3', 'm4a', 'opus', 'flac')]:
+            with self.subTest(name):
+                out = self.tmp / f'cover-{name}'
+                from yt_essential.engine import Plan, Session
+                files, errors = Session().download(url, Plan(outdir=out, **plan))
+                self.assertEqual(errors, [])
+                self.assertEqual([p.suffix for p in out.iterdir()], [f'.{name}'])   # no stray pictures
+                probe = subprocess.run(['ffprobe', '-v', 'error', '-show_streams', str(files[0])],
+                                       capture_output=True, text=True, check=True).stdout
+                if name == 'opus':
+                    self.assertIn(b'METADATA_BLOCK_PICTURE'.lower(), files[0].read_bytes().lower())
+                else:
+                    self.assertTrue('attached_pic=1' in probe or 'mimetype=image' in probe, probe)
+
     def test_audio_mp3(self):
         code, out = self.run_flow(['2', '1', '1', '1'], 'a')  # audio, mp3, best, whole recording
         self.assertEqual(code, 0)

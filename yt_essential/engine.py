@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import tempfile
 import sys
 import threading
 import time
@@ -10,7 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yt_dlp
-from yt_dlp.utils import DownloadError, download_range_func
+from yt_dlp.postprocessor.embedthumbnail import EmbedThumbnailPP
+from yt_dlp.utils import DownloadError, PostProcessingError, download_range_func
 
 from . import ui
 from .parsing import format_size
@@ -119,6 +121,26 @@ def output_template(plan: Plan) -> str:
     return f'%(title).120B [%(id).40B]{tag}.%(ext)s'
 
 
+# formats that can carry an embedded cover (WebM and WAV cannot)
+COVER_VIDEO = ('mp4', 'mkv')
+COVER_AUDIO = ('mp3', 'm4a', 'opus', 'flac')
+
+
+def wants_cover(plan: Plan) -> bool:
+    return plan.audio_fmt in COVER_AUDIO if plan.kind == 'audio' else plan.container in COVER_VIDEO
+
+
+class _CoverPP(EmbedThumbnailPP):
+    """Embeds the cover, but a failure never turns a finished download into a failed one."""
+
+    def run(self, info):
+        try:
+            return super().run(info)
+        except (PostProcessingError, OSError, ValueError) as e:
+            self.report_warning(f'The cover was not added: {e}')
+            return [], info
+
+
 def build_download_opts(plan: Plan) -> dict:
     opts: dict = {
         'paths': {'home': str(plan.target_dir)},
@@ -156,6 +178,10 @@ def build_download_opts(plan: Plan) -> dict:
             pps.append({'key': 'FFmpegVideoRemuxer', 'preferedformat': plan.container})
         pps.append({'key': 'FFmpegMetadata', 'add_metadata': True})
         opts['postprocessors'] = pps
+
+    if wants_cover(plan):
+        opts['writethumbnail'] = True
+        opts['outtmpl']['pl_thumbnail'] = ''        # no separate picture for the playlist itself
 
     if plan.fragment and not plan.is_playlist:
         s, e = plan.fragment
@@ -331,8 +357,13 @@ class Session:
         if watcher:
             watcher.start()
         try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([url])
+            # pictures live in a temporary folder, so none are left behind in Downloads
+            with tempfile.TemporaryDirectory(prefix='essn-cover-') as covers:
+                opts['paths']['thumbnail'] = covers
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    if wants_cover(plan):
+                        ydl.add_post_processor(_CoverPP())      # after conversion and metadata
+                    ydl.download([url])
         except DownloadError as e:
             logger.errors.append(clean_error(e))
         finally:
