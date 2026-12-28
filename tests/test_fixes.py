@@ -56,6 +56,10 @@ class Login(unittest.TestCase):
         env = mock.patch.dict(os.environ, {'YTES_CONFIG_DIR': tmp.name})
         env.start()
         self.addCleanup(env.stop)
+        # the Windows CI console is cp1252 and cannot print the UI symbols
+        quiet = mock.patch.object(ui, 'step')
+        quiet.start()
+        self.addCleanup(quiet.stop)
 
     def sign_in(self):
         login.profile_dir().mkdir()
