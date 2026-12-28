@@ -82,6 +82,8 @@ main() {
   done
   rm -rf "$cache/yt-dlp" "$cache/gallery-dl"
   rm -rf "$config/firefox-login"     # the essnlogin session
+  rm -rf "$config/partial"           # unfinished downloads
+  rm -f "$config/downloads.json" "$config/downloads.tmp"
   # only our own files: the folder may hold something else
   rm -f "$config/config.json" "$config/update-check.json" "$config"/.cfg-*
   rmdir "$config" 2>/dev/null || true

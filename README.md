@@ -90,9 +90,9 @@ What the download flow does, step by step (every finished step gets a ✓):
 3. **Playlist or channel** — download everything or select entries by numbers and ranges such as `1,3,5-8`. Channels with sections (Videos / Shorts / Live) let you choose a section.
 4. **Login required?** If a site requires sign-in, an age check, or a bot check, the app offers to extract cookies from a supported browser and retry.
 5. **Choose a destination** — use the saved folder or choose a new one. A new folder becomes the saved one; the folder prompt can be disabled from the menu.
-6. **Covers** — the thumbnail is embedded into MP4, MKV, MP3, M4A, Opus and FLAC files (WebM and WAV cannot carry one).
+6. **Covers** — the thumbnail is embedded into MP4, MKV, MP3, M4A, Opus and FLAC files (WebM and WAV cannot carry one). Audio tracks that belong to an album get a square cover.
 
-**Simple output** — no subfolders are created. All files, including playlists, are saved straight into the chosen folder; playlist files are numbered. File names include the video ID and the chosen quality, so different videos or qualities do not overwrite or hide each other.
+**Simple output** — no subfolders are created. All files, including playlists, are saved straight into the chosen folder; playlist files are numbered. File names are just the title; if a name is already taken, ` (2)` is added and nothing is overwritten.
 
 Above 1080p an MP4 may contain VP9 or AV1 video, which QuickTime cannot always play. Choose up to 1080p for the best compatibility.
 

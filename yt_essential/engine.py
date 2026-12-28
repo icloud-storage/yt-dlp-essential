@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 import tempfile
 import sys
 import threading
@@ -11,10 +12,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yt_dlp
+from yt_dlp.postprocessor.common import PostProcessor
 from yt_dlp.postprocessor.embedthumbnail import EmbedThumbnailPP
 from yt_dlp.utils import DownloadError, PostProcessingError, download_range_func
 
-from . import ui
+from . import library, ui
 from .parsing import format_size
 
 AUDIO_CODECS = {'mp3': 'mp3', 'm4a': 'm4a', 'opus': 'opus', 'flac': 'flac', 'wav': 'wav'}
@@ -105,20 +107,23 @@ def _seconds(value: float) -> str:
 
 
 def output_template(plan: Plan) -> str:
-    # The id tells apart videos with the same title; the quality tag lets the same video be
-    # saved again in another quality instead of being skipped as "already downloaded".
-    tag = ''
-    if plan.kind == 'video' and plan.height:
-        tag = f' {plan.height}p'
-    elif plan.kind == 'audio' and plan.audio_quality and plan.audio_fmt not in ('flac', 'wav'):
-        tag = f' {plan.audio_quality}k'
+    # plain names; clashes are handled when the file is delivered (see library.py)
     if plan.is_playlist:
-        return ('%(playlist_index)03d - '
-                f'%(title).120B [%(id).40B]{tag}.%(ext)s')
+        return '%(playlist_index)03d - %(title).150B.%(ext)s'
+    tag = ''
     if plan.fragment:
         s, e = plan.fragment
-        tag += f' [{_seconds(s)}-{_seconds(e)}s]' if e is not None else f' [from {_seconds(s)}s]'
-    return f'%(title).120B [%(id).40B]{tag}.%(ext)s'
+        tag = f' [{_seconds(s)}-{_seconds(e)}s]' if e is not None else f' [from {_seconds(s)}s]'
+    return f'%(title).150B{tag}.%(ext)s'
+
+
+def variant(plan: Plan) -> str:
+    """What makes two downloads of the same video different files."""
+    if plan.kind == 'audio':
+        parts = ('audio', plan.audio_fmt, plan.audio_quality)
+    else:
+        parts = ('video', plan.container, plan.height)
+    return '|'.join(map(str, parts + (None if plan.is_playlist else plan.fragment,)))
 
 
 # formats that can carry an embedded cover (WebM and WAV cannot)
@@ -131,14 +136,58 @@ def wants_cover(plan: Plan) -> bool:
 
 
 class _CoverPP(EmbedThumbnailPP):
-    """Embeds the cover, but a failure never turns a finished download into a failed one."""
+    """Embeds the cover, but a failure never turns a finished download into a failed one.
+
+    Album tracks get a square cover: their 16:9 thumbnail is the square artwork with side bars.
+    """
+
+    def __init__(self, square_albums: bool = False):
+        super().__init__()
+        self.square_albums = square_albums
+
+    def _square(self, info):
+        pictures = [t for t in info.get('thumbnails') or [] if t.get('filepath')]
+        if not pictures:
+            return
+        source = pictures[-1]['filepath']
+        target = source + '.square.png'
+        side = "crop='min(iw,ih)':'min(iw,ih)'"
+        done = subprocess.run([shutil.which('ffmpeg') or 'ffmpeg', '-v', 'error', '-y', '-i', source,
+                               '-vf', side, '-frames:v', '1', target],
+                              capture_output=True, stdin=subprocess.DEVNULL)
+        if done.returncode == 0:
+            pictures[-1]['filepath'] = target
 
     def run(self, info):
         try:
+            if self.square_albums and info.get('album'):
+                self._square(info)
             return super().run(info)
         except (PostProcessingError, OSError, ValueError) as e:
             self.report_warning(f'The cover was not added: {e}')
             return [], info
+
+
+class _DeliverPP(PostProcessor):
+    """Last step: move the finished file into the download folder."""
+
+    def __init__(self, folder: Path, plan_variant: str):
+        super().__init__()
+        self.folder, self.variant = folder, plan_variant
+
+    def run(self, info):
+        try:
+            target = library.deliver(Path(info['filepath']), self.folder)
+        except OSError as e:
+            raise PostProcessingError(f'Could not save into {self.folder}: {e}') from e
+        info['filepath'] = str(target)
+        library.remember(library_key(info, self.folder, self.variant), target)
+        return [], info
+
+
+def library_key(info: dict, folder: Path, plan_variant: str) -> str:
+    source = info.get('extractor_key') or info.get('ie_key') or ''
+    return f"{source}|{info.get('id')}|{plan_variant}|{folder}"
 
 
 def build_download_opts(plan: Plan) -> dict:
@@ -352,8 +401,20 @@ class Session:
                 on_file(Path(p))
 
         opts['post_hooks'] = [_got]
-        plan.target_dir.mkdir(parents=True, exist_ok=True)
-        watcher = _GrowthWatcher(progress, plan.target_dir, plan.est_size) if ui.interactive() else None
+        folder, kind = plan.target_dir, variant(plan)
+        folder.mkdir(parents=True, exist_ok=True)
+        staging = library.staging_dir(folder, url, kind, plan.items)
+        opts['paths']['home'] = str(staging)
+
+        def _already_saved(info, *, incomplete=False):
+            saved = None if incomplete or not info.get('id') else library.find(library_key(info, folder, kind))
+            if not saved:
+                return None
+            _got(str(saved))
+            return f'{saved.name} is already downloaded'
+
+        opts['match_filter'] = _already_saved
+        watcher = _GrowthWatcher(progress, staging, plan.est_size) if ui.interactive() else None
         if watcher:
             watcher.start()
         try:
@@ -362,13 +423,16 @@ class Session:
                 opts['paths']['thumbnail'] = covers
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     if wants_cover(plan):
-                        ydl.add_post_processor(_CoverPP())      # after conversion and metadata
+                        ydl.add_post_processor(_CoverPP(plan.kind == 'audio'))   # after metadata
+                    ydl.add_post_processor(_DeliverPP(folder, kind), when='after_move')
                     ydl.download([url])
         except DownloadError as e:
             logger.errors.append(clean_error(e))
         finally:
             if watcher:
                 watcher.stop()
+        if not logger.errors:               # keep partial files only when something failed
+            shutil.rmtree(staging, ignore_errors=True)
         errors = [e for e in dict.fromkeys(logger.errors) if e]
         return files, errors
 

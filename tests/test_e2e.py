@@ -87,6 +87,32 @@ class EndToEnd(unittest.TestCase):
                 else:
                     self.assertTrue('attached_pic=1' in probe or 'mimetype=image' in probe, probe)
 
+    def test_clean_names_never_touch_existing_files(self):
+        from yt_essential.engine import Plan, Session
+        out = self.tmp / 'taken'
+        out.mkdir()
+        (out / 'clip.mp4').write_text('someone else')
+        with mock.patch.dict(os.environ, {'YTES_CONFIG_DIR': str(self.tmp / 'cfg-taken')}):
+            first, errors = Session().download(self.url, Plan(outdir=out))
+            again, _ = Session().download(self.url, Plan(outdir=out))
+            audio, _ = Session().download(self.url, Plan(outdir=out, kind='audio'))
+        self.assertEqual(errors, [])
+        self.assertEqual((out / 'clip.mp4').read_text(), 'someone else')
+        self.assertEqual([p.name for p in first], ['clip (2).mp4'])
+        self.assertEqual(again, first)                      # not downloaded a second time
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ['clip (2).mp4', 'clip.mp3', 'clip.mp4'])
+
+    def test_album_cover_is_square(self):
+        from yt_essential.engine import _CoverPP
+        picture = self.tmp / 'wide.png'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=blue:size=128x72', '-frames:v', '1',
+                        '-y', str(picture)], check=True)
+        info = {'album': 'A', 'thumbnails': [{'filepath': str(picture)}]}
+        _CoverPP(True)._square(info)
+        size = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0',
+                               info['thumbnails'][0]['filepath']], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(size, '72,72')
+
     def test_audio_mp3(self):
         code, out = self.run_flow(['2', '1', '1', '1'], 'a')  # audio, mp3, best, whole recording
         self.assertEqual(code, 0)

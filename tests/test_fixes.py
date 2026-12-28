@@ -7,27 +7,23 @@ from pathlib import Path
 from unittest import mock
 
 from yt_essential import cli, gallery, login, ui
-from yt_essential.engine import Plan, Session, output_template
+from yt_essential.engine import Plan, Session, output_template, variant
 
 INSTALLER = Path(__file__).resolve().parent.parent / 'install.sh'
 
 
 class FileNames(unittest.TestCase):
-    def test_id_and_quality_keep_downloads_apart(self):
-        best = output_template(Plan(outdir=Path('.')))
-        low = output_template(Plan(outdir=Path('.'), height=720))
-        self.assertIn('%(id)', best)
-        self.assertNotEqual(best, low)
+    def test_names_are_plain(self):
+        for plan in (Plan(outdir=Path('.'), height=720), Plan(outdir=Path('.'), kind='audio', audio_quality='192')):
+            self.assertEqual(output_template(plan), '%(title).150B.%(ext)s')
 
-    def test_audio_quality(self):
-        a = output_template(Plan(outdir=Path('.'), kind='audio', audio_quality='192'))
-        b = output_template(Plan(outdir=Path('.'), kind='audio', audio_quality='320'))
-        self.assertNotEqual(a, b)
+    def test_quality_still_tells_downloads_apart(self):
+        a = variant(Plan(outdir=Path('.'), kind='audio', audio_quality='192'))
+        self.assertNotEqual(a, variant(Plan(outdir=Path('.'), kind='audio', audio_quality='320')))
 
     def test_fragments_within_one_second(self):
         a = output_template(Plan(outdir=Path('.'), fragment=(10.2, 20)))
-        b = output_template(Plan(outdir=Path('.'), fragment=(10.8, 20)))
-        self.assertNotEqual(a, b)
+        self.assertNotEqual(a, output_template(Plan(outdir=Path('.'), fragment=(10.8, 20))))
 
 
 class GalleryCount(unittest.TestCase):
