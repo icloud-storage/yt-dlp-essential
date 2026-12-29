@@ -167,9 +167,26 @@ def _natural(path: Path):
     return [int(part) if part.isdigit() else part.casefold() for part in re.split(r'(\d+)', path.name)]
 
 
+def default_order(path: Path):
+    """Files that start with a number go first, by that number; the rest by name."""
+    number = re.match(r'\s*(\d+)', path.name)
+    return (0, int(number.group(1)), _natural(path)) if number else (1, 0, _natural(path))
+
+
+def reorder(files: list[Path], answer: str) -> list[Path] | None:
+    """'3,1' puts files 3 and 1 first and keeps the others after them; None if it is not valid."""
+    words = [w for w in re.split(r'[,;\s]+', answer.strip()) if w]
+    if not all(w.isdecimal() and 1 <= int(w) <= len(files) for w in words):
+        return None
+    picked = [int(w) - 1 for w in words]
+    if len(set(picked)) != len(picked):
+        return None
+    return [files[i] for i in picked] + [f for i, f in enumerate(files) if i not in picked]
+
+
 def pdfs_in(folder: Path) -> list[Path]:
     return sorted((p for p in folder.iterdir()
-                   if p.is_file() and p.suffix.lower() == '.pdf' and not p.name.startswith('.')), key=_natural)
+                   if p.is_file() and p.suffix.lower() == '.pdf' and not p.name.startswith('.')), key=default_order)
 
 
 def merge_pdfs(sources: list[Path], out: Path) -> None:
@@ -200,12 +217,26 @@ def _merge_flow(paths: list[Path], result: dict) -> int:
     else:
         sources = [f for p in paths for f in (pdfs_in(p) if p.is_dir() else [p])]
         folder, name = paths[0].parent, 'merged.pdf'
+        sources.sort(key=default_order)
     if len(sources) < 2:
         ui.fail('At least two PDF files are needed to merge')
         return 1
+    while True:
+        ui.say()
+        for number, source in enumerate(sources, 1):
+            ui.say(f'    {number:>2}. {source.name}')
+        choice = ui.choose(f'Merge {len(sources)} PDF files into {name}',
+                           ['Merge in this order', 'Set order manually'], 1)
+        if choice == 0:
+            break
+        while True:
+            changed = reorder(sources, ui.ask('New order by numbers, for example 3,1,2'))
+            if changed:
+                break
+            ui.say(f'  Use numbers from 1 to {len(sources)}, each only once')
+        sources = changed
+        ui.refresh('Convert')
     ui.step('Order', ', '.join(p.name for p in sources))
-    if ui.choose(f'Merge {len(sources)} PDF files into {name}?', ['Merge', 'Cancel'], 1) != 0:
-        return 0
     saved = _save(lambda out: merge_pdfs(sources, out), name, folder)
     ui.step('Saved', str(saved))
     result['folder'] = saved.parent

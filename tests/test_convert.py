@@ -83,6 +83,31 @@ class Convert(unittest.TestCase):
         widths = [int(p.mediabox.width) for p in PdfReader(self.dir / 'pages.pdf').pages]
         self.assertEqual(widths, [101, 102, 110])
 
+    def test_default_order(self):
+        names = ['b.pdf', '10 end.pdf', 'a.pdf', '2 middle.pdf', '1.pdf']
+        ordered = sorted((Path(n) for n in names), key=convert.default_order)
+        self.assertEqual([p.name for p in ordered], ['1.pdf', '2 middle.pdf', '10 end.pdf', 'a.pdf', 'b.pdf'])
+
+    def test_manual_order(self):
+        files = [Path('a'), Path('b'), Path('c')]
+        self.assertEqual(convert.reorder(files, '3, 1,2'), [Path('c'), Path('a'), Path('b')])
+        self.assertEqual(convert.reorder(files, '3'), [Path('c'), Path('a'), Path('b')])
+        for wrong in ('4', '0', '1,1', 'x', '²'):
+            self.assertIsNone(convert.reorder(files, wrong), wrong)
+
+    def test_merge_in_manual_order(self):
+        for number in (1, 2, 3):
+            writer = PdfWriter()
+            writer.add_blank_page(width=100 + number, height=100)
+            with open(self.dir / f'{number}.pdf', 'wb') as f:
+                writer.write(f)
+        choices = iter([1, 0])                  # set the order, then merge
+        with mock.patch.object(ui, 'choose', lambda *a: next(choices)), \
+                mock.patch.object(ui, 'ask', return_value='3,1'), mock.patch.object(ui, 'say'):
+            self.assertEqual(convert.run([self.dir / f'{n}.pdf' for n in (2, 1, 3)]), 0)
+        widths = [int(p.mediabox.width) for p in PdfReader(self.dir / 'merged.pdf').pages]
+        self.assertEqual(widths, [103, 101, 102])
+
 
 if __name__ == '__main__':
     unittest.main()
